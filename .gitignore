@@ -1,0 +1,29 @@
+# Ignore Python cache files
+__pycache__/
+*.pyc
+
+# Ignore virtual environments
+.venv/
+env/
+ENV/
+
+# Ignore logs and temporary CSVs
+*.log
+*.tmp
+
+# Ignore compiled models and weights
+*.pkl
+*.h5
+*.joblib
+
+# Ignore environment files with real credentials
+.env
+.env.*
+
+# VSCode and system files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Ignore Streamlit config
+.streamlit/
