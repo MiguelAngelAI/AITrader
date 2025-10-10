@@ -3,7 +3,7 @@
 **AI-powered trading dashboard with near-miss diagnostics and equity insights.**  
 This is a public-facing, redacted version for educational and portfolio purposes.
 
-![Dashboard Screenshot](docs/screenshot_dashboard.png)
+![Dashboard Screenshot](docs/screenshot_dashboard.png)(docs/screenshot_dashboard2.png)(docs/screenshot_dashboard3.png)
 
 ---
 
