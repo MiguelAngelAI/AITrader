@@ -39,8 +39,8 @@ This version runs with generated fake data and does **not require real trading a
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/yourusername/ai-trader-monorepo.git
-cd ai-trader-monorepo
+git clone https://github.com/MiguelAngelAI/AITrader.git
+cd AITrader
 
 # 2. Create and activate a virtual environment (optional)
 python -m venv .venv
@@ -48,15 +48,16 @@ source .venv/bin/activate  # Linux/macOS
 .venv\Scripts\activate     # Windows
 
 # 3. Install requirements
-pip install -r dashboard/requirements.txt
+cd dashboard
+pip install -r requirements.txt
 
 # 4. Generate demo data
-python simulation/generate_demo_data.py
+cd ../simulation
+python generate_demo_data.py
 
 # 5. Launch the dashboard
-streamlit run dashboard/app.py
-
-If you only want to see the dashboard, skip steps 2–4 and use preloaded CSVs inside simulation/.
+cd ../dashboard
+streamlit run app.py
 
 🔐 Confidentiality Notice
 
