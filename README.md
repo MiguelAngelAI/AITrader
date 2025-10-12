@@ -4,7 +4,7 @@
 This is a public-facing, redacted version for educational and portfolio purposes.
 
 ![Vista Principal](docs/screenshot_dashboard.png)
-![Near miss](docs/screensot_dashboard2.png)
+![Near miss](docs/screenshot_dashboard2.png)
 ![curva de equity](docs/screenshot_dashboard3.png)
 
 ---
@@ -98,3 +98,6 @@ Clean GitHub Practices	Public repo without leaking sensitive code
 MIT License.
 No financial advice is given.
 This repository is for portfolio/demo purposes only.
+
+
+[def]: docs/screensot_dashboard2.png
