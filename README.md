@@ -1,5 +1,8 @@
 # 🧠 AITrader (Redacted Version)
-
+![Python](https://img.shields.io/badge/Python-3.10+-blue)
+![Streamlit](https://img.shields.io/badge/Streamlit-%F0%9F%A7%A0-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Status](https://img.shields.io/badge/status-stable-green)
 **AI-powered trading dashboard with near-miss diagnostics and equity insights.**  
 This is a public-facing, redacted version for educational and portfolio purposes.
 
