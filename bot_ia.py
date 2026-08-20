@@ -38,7 +38,7 @@ QUALITY_CSV = "trade_quality_flags.csv"
 
 # Futures risk config
 LEVERAGE = 10
-MARGIN_TYPE = "CROSSED"
+MARGIN_TYPE = "ISOLATED"
 
 # Loop
 TIEMPO_ENTRE_ITERACIONES = 30
@@ -93,6 +93,7 @@ SL_REDUCE_2 = 0.3
 # 0.25% expresado en decimal
 # =============================================================================
 BREAKEVEN_TRIGGER = 0.0025
+SIM_FEES_ROUNDTRIP_PCT = 0.0005
 
 # Cuando el trade ya tocó +0.25%, intentamos no dejarlo regresar por debajo
 # de un movimiento que cubra aproximadamente el round-trip fee configurado.
@@ -125,7 +126,6 @@ SIM_HORIZON_MIN = 15
 SIM_MAX_PER_HOUR = 5
 SIM_MAX_OPEN = 30
 SIM_TRIGGER_FACTOR = 0.90
-SIM_FEES_ROUNDTRIP_PCT = 0.0005
 _last_sim_cleanup = datetime.min
 sim_timestamps_hour = deque(maxlen=SIM_MAX_PER_HOUR)
 # --------------------------------------------
