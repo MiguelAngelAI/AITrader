@@ -1,0 +1,34 @@
+@"
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Runtime / temporary
+*.log
+
+# AITrader generated datasets / logs
+diagnostico_dinamicos.csv
+diagnostico_notrades.csv
+log_operaciones.csv
+simulated_trades.csv
+trade_quality_flags.csv
+
+# Historical runtime folders
+runs2025-10-14/
+"@ | Set-Content .gitignore
