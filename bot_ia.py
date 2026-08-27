@@ -399,22 +399,125 @@ def calcular_cantidad(precio: float) -> float:
 
     return float(qty)
 
-def ejecutar_orden(tipo, cantidad):
+def ejecutar_orden(tipo, cantidad, reduce_only=False):
     if cantidad is None or float(cantidad) <= 0:
         print("⚠️ Cantidad calculada es 0.0; no ejecuto orden.")
         return False
     try:
         side = Client.SIDE_BUY if tipo == "compra" else Client.SIDE_SELL
-        client.futures_create_order(
+        order_params = dict(
             symbol=SIMBOLO,
             side=side,
             type=Client.ORDER_TYPE_MARKET,
             quantity=float(cantidad)
         )
+        if reduce_only:
+            order_params["reduceOnly"] = True
+        client.futures_create_order(**order_params)
         return True
     except Exception as e:
         print(f"❌ Error al ejecutar orden: {e}")
         return False
+
+def reconciliar_posicion_inicio():
+    global en_posicion, cantidad_operada, precio_entrada, hora_entrada
+    global setup_quality_actual, max_favorable_pct, breakeven_armed
+
+    try:
+        modo_posicion = client.futures_get_position_mode()
+        posiciones = client.futures_position_information(symbol=SIMBOLO)
+    except Exception as e:
+        raise RuntimeError(
+            f"No se pudo reconciliar la posición Futures de {SIMBOLO}; "
+            "inicio cancelado para evitar una entrada duplicada."
+        ) from e
+
+    if not isinstance(modo_posicion, dict) or modo_posicion.get("dualSidePosition") is not False:
+        raise RuntimeError(
+            "Modo de posición Futures inesperado o ambiguo. Este bot requiere One-way Mode; "
+            "inicio cancelado."
+        )
+
+    if not isinstance(posiciones, list) or any(not isinstance(p, dict) for p in posiciones):
+        raise RuntimeError(
+            f"Binance devolvió una respuesta de posiciones inválida para {SIMBOLO}; "
+            "inicio cancelado."
+        )
+
+    # Position Information V3 solo devuelve símbolos con posición u órdenes
+    # abiertas. En One-way Mode, una lista vacía válida significa posición flat.
+    if not posiciones:
+        print(f"✅ Sin posición Futures abierta en {SIMBOLO}; estado local limpio.")
+        return
+
+    posiciones_simbolo = [p for p in posiciones if p.get("symbol") == SIMBOLO]
+    if not posiciones_simbolo:
+        raise RuntimeError(
+            f"Binance no devolvió información de posición para {SIMBOLO}; "
+            "inicio cancelado para evitar una entrada duplicada."
+        )
+
+    if any(p.get("positionSide") != "BOTH" for p in posiciones_simbolo):
+        raise RuntimeError(
+            f"Respuesta de posición incompatible con One-way Mode para {SIMBOLO}; "
+            "inicio cancelado."
+        )
+
+    try:
+        posiciones_con_cantidad = [
+            (p, float(p.get("positionAmt", 0.0))) for p in posiciones_simbolo
+        ]
+    except (TypeError, ValueError) as e:
+        raise RuntimeError(
+            f"Binance devolvió positionAmt inválido para {SIMBOLO}; inicio cancelado."
+        ) from e
+
+    cortos = [cantidad for _, cantidad in posiciones_con_cantidad if cantidad < 0]
+    if cortos:
+        raise RuntimeError(
+            f"Posición SHORT inesperada detectada en {SIMBOLO} "
+            f"(positionAmt={sum(cortos)}). Este bot solo gestiona LONG; inicio cancelado."
+        )
+
+    largos = [(p, cantidad) for p, cantidad in posiciones_con_cantidad if cantidad > 0]
+    if not largos:
+        print(f"✅ Sin posición Futures abierta en {SIMBOLO}; estado local limpio.")
+        return
+
+    cantidad_real = sum(cantidad for _, cantidad in largos)
+    try:
+        precio_real = sum(
+            float(p.get("entryPrice", 0.0)) * cantidad for p, cantidad in largos
+        ) / cantidad_real
+    except (TypeError, ValueError) as e:
+        raise RuntimeError(
+            f"Binance devolvió entryPrice inválido para {SIMBOLO}; inicio cancelado."
+        ) from e
+
+    if precio_real <= 0:
+        raise RuntimeError(
+            f"Binance devolvió entryPrice={precio_real} para una posición LONG abierta en "
+            f"{SIMBOLO}; inicio cancelado."
+        )
+
+    en_posicion = True
+    cantidad_operada = cantidad_real
+    precio_entrada = precio_real
+    # Los logs locales no guardan cantidad ni order/trade ID, por lo que no
+    # permiten vincular con seguridad esta posición real con una compra previa.
+    # None evita inventar una antigüedad y desactiva reglas basadas en tiempo.
+    hora_entrada = None
+    setup_quality_actual = "unknown"
+    max_favorable_pct = 0.0
+    breakeven_armed = False
+    print(
+        f"🔄 Posición LONG reconciliada desde Binance: {SIMBOLO} "
+        f"qty={cantidad_operada} entryPrice={precio_entrada}."
+    )
+    print(
+        "⚠️ No se pudo recuperar de forma fiable la hora original de entrada; "
+        "las reglas de salida basadas en tiempo quedan desactivadas para esta posición."
+    )
 
 # =============================================================================
 # CSV headers + writers
@@ -861,6 +964,7 @@ def high_prob_override(prob, umbral, atr_pct, bbp, donchian_pos, ema9, ema21, ro
 # Boot
 # =============================================================================
 set_margin_and_leverage()
+reconciliar_posicion_inicio()
 try:
     _ = _get_symbol_filters(SIMBOLO)
 except Exception as e:
@@ -1159,7 +1263,7 @@ while True:
             # Así un trade que ya alcanzó TP no es cerrado como timeout/early.
             # ============================================================
             if cambio_pct >= tp_dyn:
-                if ejecutar_orden("venta", cantidad_operada):
+                if ejecutar_orden("venta", cantidad_operada, reduce_only=True):
                     features_for_log = {k: safe_float(fila.get(k, 0.0), 0.0) for k in COLUMNAS_MODELO}
                     registrar_log("venta (TP dyn)", precio, prob_compra, features_for_log)
 
@@ -1204,7 +1308,7 @@ while True:
             # hasta el floor aproximado de fees, cerramos.
             # ============================================================
             if breakeven_armed and cambio_pct <= BREAKEVEN_EXIT_FLOOR:
-                if ejecutar_orden("venta", cantidad_operada):
+                if ejecutar_orden("venta", cantidad_operada, reduce_only=True):
                     features_for_log = {k: safe_float(fila.get(k, 0.0), 0.0) for k in COLUMNAS_MODELO}
                     registrar_log("venta (PROTECT PROFIT)", precio, prob_compra, features_for_log)
 
@@ -1251,7 +1355,7 @@ while True:
             # 2) STOP LOSS progresivo
             # ============================================================
             if cambio_pct <= -sl_dyn:
-                if ejecutar_orden("venta", cantidad_operada):
+                if ejecutar_orden("venta", cantidad_operada, reduce_only=True):
                     features_for_log = {k: safe_float(fila.get(k, 0.0), 0.0) for k in COLUMNAS_MODELO}
                     registrar_log("venta (SL dyn)", precio, prob_compra, features_for_log)
 
@@ -1300,7 +1404,7 @@ while True:
                 and weak_move
                 and weak_prob
             ):
-                if ejecutar_orden("venta", cantidad_operada):
+                if ejecutar_orden("venta", cantidad_operada, reduce_only=True):
                     features_for_log = {k: safe_float(fila.get(k, 0.0), 0.0) for k in COLUMNAS_MODELO}
                     registrar_log("venta (EARLY EXIT)", precio, prob_compra, features_for_log)
 
@@ -1347,7 +1451,7 @@ while True:
             # weak=15m, normal=25m, high=35m
             # ============================================================
             if tiempo_en_trade >= max_hold:
-                if ejecutar_orden("venta", cantidad_operada):
+                if ejecutar_orden("venta", cantidad_operada, reduce_only=True):
                     features_for_log = {k: safe_float(fila.get(k, 0.0), 0.0) for k in COLUMNAS_MODELO}
                     registrar_log("venta (TIMEOUT)", precio, prob_compra, features_for_log)
 
@@ -1402,7 +1506,7 @@ while True:
                 and stuck
                 and loss_gate
             ):
-                if ejecutar_orden("venta", cantidad_operada):
+                if ejecutar_orden("venta", cantidad_operada, reduce_only=True):
                     features_for_log = {k: safe_float(fila.get(k, 0.0), 0.0) for k in COLUMNAS_MODELO}
                     registrar_log("venta (BAILOUT)", precio, prob_compra, features_for_log)
 
@@ -1451,7 +1555,7 @@ while True:
                 and tiempo_en_trade >= TIEMPO_MIN_HOLD
                 and prob_compra <= umbral_venta
             ):
-                if ejecutar_orden("venta", cantidad_operada):
+                if ejecutar_orden("venta", cantidad_operada, reduce_only=True):
                     features_for_log = {k: safe_float(fila.get(k, 0.0), 0.0) for k in COLUMNAS_MODELO}
                     registrar_log("venta (IA)", precio, prob_compra, features_for_log)
 
